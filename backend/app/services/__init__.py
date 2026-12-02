@@ -7,6 +7,8 @@ from app.services.clause_scanner import ClauseScannerService
 from app.services.risk_entry import RiskEntryService
 from app.services.replacement import ReplacementService
 from app.services.rule_set import RuleSetService
+from app.services.confirmation import RiskSourceConfirmationService
+from app.services.rule_trial import RuleTrialService
 from app.services.template import TemplateService
 from app.services.compare import CompareService
 from app.services.approval import ApprovalService
@@ -27,6 +29,8 @@ SERVICES: dict[str, BaseModuleService] = {
     "risk_entry": RiskEntryService(),
     "replacement": ReplacementService(),
     "rule_set": RuleSetService(),
+    "risk_confirmation": RiskSourceConfirmationService(),
+    "rule_trial": RuleTrialService(),
     "template": TemplateService(),
     "compare": CompareService(),
     "approval": ApprovalService(),

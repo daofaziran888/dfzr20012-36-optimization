@@ -3,7 +3,13 @@
     <aside class="app-side">
       <h1 class="app-title">合同风险条款审查台</h1>
       <nav class="nav-list">
-        <RouterLink v-for="item in navItems" :key="item.path" :to="item.path" class="nav-item">
+        <RouterLink
+          v-for="item in navItems"
+          :key="item.path"
+          :to="item.path"
+          class="nav-item"
+          :data-testid="item.testid"
+        >
           {{ item.label }}
         </RouterLink>
       </nav>
@@ -18,5 +24,28 @@
 </template>
 
 <script setup lang="ts">
-const navItems = [{ label: "运营概览", path: "/" }, { label: "合同登记", path: "/contract" }, { label: "条款扫描", path: "/clause_scanner" }, { label: "风险记录", path: "/risk_entry" }, { label: "修正建议", path: "/replacement" }, { label: "审查规则", path: "/rule_set" }, { label: "模板管理", path: "/template" }, { label: "版本比对", path: "/compare" }, { label: "审批流程", path: "/approval" }, { label: "签章管理", path: "/stamp" }, { label: "签约方信息", path: "/party_info" }, { label: "归档记录", path: "/archive" }, { label: "到期提醒", path: "/expiry" }, { label: "条款冲突", path: "/conflict" }, { label: "补充协议", path: "/amendment" }, { label: "争议案件", path: "/dispute" }, { label: "风险统计", path: "/statistics" }, { label: "外聘意见", path: "/external_opinion" }, { label: "案例库", path: "/knowledge" }]
+type NavItem = { label: string; path: string; testid?: string }
+const navItems: NavItem[] = [
+  { label: "运营概览", path: "/" },
+  { label: "合同登记", path: "/contract" },
+  { label: "条款扫描", path: "/clause_scanner" },
+  { label: "规则试算", path: "/trial", testid: "nav-trial" },
+  { label: "来源确认单", path: "/confirmations", testid: "nav-confirmations" },
+  { label: "风险记录", path: "/risk_entry" },
+  { label: "修正建议", path: "/replacement" },
+  { label: "审查规则", path: "/rule_set" },
+  { label: "模板管理", path: "/template" },
+  { label: "版本比对", path: "/compare" },
+  { label: "审批流程", path: "/approval" },
+  { label: "签章管理", path: "/stamp" },
+  { label: "签约方信息", path: "/party_info" },
+  { label: "归档记录", path: "/archive" },
+  { label: "到期提醒", path: "/expiry" },
+  { label: "条款冲突", path: "/conflict" },
+  { label: "补充协议", path: "/amendment" },
+  { label: "争议案件", path: "/dispute" },
+  { label: "风险统计", path: "/statistics" },
+  { label: "外聘意见", path: "/external_opinion" },
+  { label: "案例库", path: "/knowledge" },
+]
 </script>

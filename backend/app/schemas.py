@@ -29,3 +29,9 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 资格核验与操作留痕上下文：操作人、角色、显式绑定的确认单/来源等。
+    operator: str | None = None
+    actor: str | None = None
+    role: str | None = None
+    confirmation_id: int | None = None
+    source_ref: str | None = None

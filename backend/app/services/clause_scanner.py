@@ -80,8 +80,19 @@ class ClauseScannerService(BaseModuleService):
             } for f in findings]
 
         # 写入风险记录到 risk_entry 模块
+        created_risks: list[dict[str, Any]] = []
         if findings and scan_id > 0:
-            self._auto_create_risk_entries(contract_name, scan_id, findings)
+            created_risks = self._auto_create_risk_entries(contract_name, scan_id, findings)
+            # 正式扫描命中的内置规则统一出具正式风险来源确认单，
+            # 风险登记与后续建议采纳共用这一份资格凭据。
+            from app.services.confirmation import RiskSourceConfirmationService
+            RiskSourceConfirmationService().issue_scan_confirmations(
+                contract_name=contract_name,
+                scan_id=scan_id,
+                findings=findings,
+                risks=created_risks,
+                clause_text=clause_text,
+            )
 
         return {
             "scan_id": scan_id,
@@ -94,8 +105,9 @@ class ClauseScannerService(BaseModuleService):
 
     def _auto_create_risk_entries(
         self, contract_name: str, scan_id: int, findings: list[dict[str, Any]]
-    ) -> None:
-        """自动将扫描发现的每项风险写入 risk_entry 模块。"""
+    ) -> list[dict[str, Any]]:
+        """自动将扫描发现的每项风险写入 risk_entry 模块，返回新建风险记录。"""
+        created: list[dict[str, Any]] = []
         with store.edit("risk_entry"):
             risk_rows = store.rows("risk_entry")
             max_id = max((int(row.get("id", 0)) for row in risk_rows), default=0)
@@ -120,3 +132,5 @@ class ClauseScannerService(BaseModuleService):
                     "_resolution": finding["resolution"],
                 }
                 risk_rows.append(risk_record)
+                created.append(risk_record)
+        return created

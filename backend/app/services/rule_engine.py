@@ -201,6 +201,56 @@ def get_enabled_rules() -> list[dict[str, Any]]:
     return [rule for rule in RULES if rule["enabled"]]
 
 
+def match_rule(rule: dict[str, Any], clause_text: str) -> dict[str, Any] | None:
+    """对单条规则执行关键词与正则匹配，命中时返回该规则的发现结果，否则返回 None。
+
+    规则试算的多来源核验与正式扫描共用这一份匹配逻辑，保证两处依据一致。
+    """
+    matched_keywords: list[str] = []
+    matched_patterns: list[str] = []
+    matched_excerpts: list[str] = []
+
+    # 关键词匹配
+    for kw in rule["keywords"]:
+        if kw in clause_text:
+            matched_keywords.append(kw)
+            # 提取关键词附近的上下文片段
+            idx = clause_text.find(kw)
+            start = max(0, idx - 15)
+            end = min(len(clause_text), idx + len(kw) + 15)
+            excerpt = clause_text[start:end].strip()
+            if start > 0:
+                excerpt = "..." + excerpt
+            if end < len(clause_text):
+                excerpt = excerpt + "..."
+            matched_excerpts.append(excerpt)
+
+    # 正则模式匹配
+    for pattern in rule.get("patterns", []):
+        for match in re.finditer(pattern, clause_text):
+            matched_patterns.append(pattern)
+            if match.group() not in matched_excerpts:
+                matched_excerpts.append(match.group())
+
+    if not (matched_keywords or matched_patterns):
+        return None
+
+    # 判断命中程度：没有正则命中但有3个以上关键词命中才升级
+    hit_level = "pattern_match" if matched_patterns else "keyword_match"
+    return {
+        "rule_id": rule["id"],
+        "rule_name": rule["name"],
+        "risk_level": rule["risk_level"],
+        "risk_category": rule["category"],
+        "matched_keywords": matched_keywords,
+        "matched_patterns": matched_patterns,
+        "matched_excerpts": matched_excerpts[:3],
+        "suggestion": rule["suggestion"],
+        "resolution": rule["resolution"],
+        "hit_level": hit_level,
+    }
+
+
 def scan_clause(clause_text: str) -> list[dict[str, Any]]:
     """对单条合同条款执行规则扫描，返回命中的风险列表。
 
@@ -210,47 +260,9 @@ def scan_clause(clause_text: str) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
 
     for rule in get_enabled_rules():
-        matched_keywords: list[str] = []
-        matched_patterns: list[str] = []
-        matched_excerpts: list[str] = []
-
-        # 关键词匹配
-        for kw in rule["keywords"]:
-            if kw in clause_text:
-                matched_keywords.append(kw)
-                # 提取关键词附近的上下文片段
-                idx = clause_text.find(kw)
-                start = max(0, idx - 15)
-                end = min(len(clause_text), idx + len(kw) + 15)
-                excerpt = clause_text[start:end].strip()
-                if start > 0:
-                    excerpt = "..." + excerpt
-                if end < len(clause_text):
-                    excerpt = excerpt + "..."
-                matched_excerpts.append(excerpt)
-
-        # 正则模式匹配
-        for pattern in rule["patterns"]:
-            for match in re.finditer(pattern, clause_text):
-                matched_patterns.append(pattern)
-                if match.group() not in matched_excerpts:
-                    matched_excerpts.append(match.group())
-
-        if matched_keywords or matched_patterns:
-            # 判断命中程度：没有正则命中但有3个以上关键词命中才升级
-            hit_level = "pattern_match" if matched_patterns else "keyword_match"
-            findings.append({
-                "rule_id": rule["id"],
-                "rule_name": rule["name"],
-                "risk_level": rule["risk_level"],
-                "risk_category": rule["category"],
-                "matched_keywords": matched_keywords,
-                "matched_patterns": matched_patterns,
-                "matched_excerpts": matched_excerpts[:3],
-                "suggestion": rule["suggestion"],
-                "resolution": rule["resolution"],
-                "hit_level": hit_level,
-            })
+        finding = match_rule(rule, clause_text)
+        if finding is not None:
+            findings.append(finding)
 
     return findings
 

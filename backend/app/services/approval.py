@@ -17,13 +17,23 @@ class ApprovalService(BaseModuleService):
     ACTION_RULES = {"审批通过": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"}
     NEGATIVE_ACTIONS = ["撤回记录"]
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self,
+        entry_id: int,
+        action: str,
+        context: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
         """审批通过后自动创建签章记录。"""
+        context = context or {}
         with store.edit(self.MODULE):
             entry, msg = super()._run_action(entry_id, action)
         # 在 edit 上下文外创建跨模块记录
         if entry and action == "审批通过":
             entry["流转状态"] = str(entry.get("流转状态", "")).replace("待审批", "已审批")
+            approver = context.get("operator") or context.get("actor")
+            if approver:
+                entry["审批人"] = str(approver)
+                entry["负责人"] = str(approver)
             self._create_stamp_record(entry)
         return entry, msg
 

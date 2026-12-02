@@ -68,6 +68,45 @@ npm run dev
 | 风险统计 | `statistics` | 统计报告 | 统计周期、合同总数、风险合同数 |
 | 外聘意见 | `external_opinion` | 意见书 | 律所名称、出具日期、法律意见 |
 | 案例库 | `knowledge` | 案例 | 案例名称、案由分类、裁判结果 |
+| 规则试算 | `rule_trial` | 试算记录 | 试算来源、条款文本、命中依据、试算人 |
+| 来源确认单 | `risk_confirmation` | 风险来源确认单 | 实际规则、同源编号、生效范围、资格判定 |
+
+## 风险来源确认单（规则选择与风险登记共用资格核验）
+
+同一业务编号允许两个规则来源并存：内置引擎规则（如 `R014` / 版本 `vR014`，
+`app/services/rule_engine.py`，系统导入即正式有效）与法务在「审查规则」中录入的
+草案（如 `RULE-0006`，生效版本 `vR014`，状态草稿，启用后成为法务正式来源）。
+旧实现里「命中所用规则来源」和「试算规则状态」各写一遍，风险登记无法核对两处是否一致。
+
+现在规则选择、试算、风险登记与建议采纳共用一份**风险来源确认单**
+（`app/services/confirmation.py`，模块 key `risk_confirmation`）：
+
+- 每份确认单冻结记录：实际来源（`builtin:R014` / `rule_set:6`）、同源编号、
+  生效范围、命中依据（关键词/模式/片段）、出具时的来源状态与资格判定。
+- **试算**（页面 `/trial`，`RuleTrialService`，`POST /api/rule_trial`）只产出
+  `场景=规则试算 / 资格=仅试算预测` 的确认单，可预览依据、供有资格的内审复核
+  （`POST /api/risk_confirmation/{id}/audit-review`，角色须含「内审/审计」），
+  但不写正式风险、不生成正式建议；可显式生成「仅试算修订草稿」
+  （`POST /api/risk_confirmation/{id}/trial-revision`）供建议页核对。
+- 风险登记（`RiskEntryService`）与建议采纳（`ReplacementService`）调用同一个
+  `verify_credential` 判定：确认单必须是正式凭据（`正式确认`/`重新核验正式` +
+  `可正式登记`），且引用来源当前仍正式有效。采纳时会独立重新校验，
+  草稿的「试用可用」标记（`POST /api/rule_set/{id}/mark-usable`）或事后启用
+  都不能把旧试算单追认成正式凭据。
+- 法务启用草案后，在旧试算页面明确「按正式来源重新核验」
+  （`POST /api/risk_confirmation/{id}/reverify`）会出具一份新的
+  `重新核验正式` 确认单（`_reverify_of` 指向旧单，旧单判定保持不变）；
+  再凭新单 `POST /api/risk_confirmation/{id}/register` 建风险并执行
+  `登记风险`，即生成绑定同一确认单的正式修正建议，可采纳→审批→签章。
+- 来源注册表与两处一致性核对：`GET /api/rule-sources`；
+  建议采纳前的只读资格校验：`GET /api/replacement/{id}/adoption-eligibility`。
+- 前端新增 `/trial`（规则试算台）与 `/confirmations`（来源确认单台账）两个页面，
+  修正建议页每行提供「校验送审资格」，工作台顶部可切换当前操作法务
+  （`localStorage.workbench-actor`，动作请求带 `operator` 上下文）。
+
+验收场景的自动化回归见 `backend/tests/test_risk_source_confirmation.py`
+（7 个用例，覆盖双来源核对、试算预测边界、启用前后旧试算修订均被拒、
+重新核验→登记→采纳→审批→签章全链路、内审角色资格、扫描自动出单）。
 
 ## 约定
 
